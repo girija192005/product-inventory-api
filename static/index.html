@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventory Manager</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #333; }
+    header {
+      background: #2c3e50; color: white;
+      padding: 16px 30px; font-size: 1.3rem; font-weight: bold;
+    }
+    .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+    .card {
+      background: white; border-radius: 10px;
+      padding: 24px; margin-bottom: 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    }
+    h2 { margin-bottom: 16px; color: #2c3e50; font-size: 1.1rem; }
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; margin-bottom: 12px;
+    }
+    input {
+      width: 100%; padding: 9px 12px;
+      border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem;
+    }
+    .btn {
+      background: #2c3e50; color: white; border: none;
+      padding: 10px 20px; border-radius: 6px;
+      cursor: pointer; font-size: 0.9rem;
+    }
+    .btn:hover { background: #1a252f; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      background: #2c3e50; color: white;
+      padding: 10px 14px; text-align: left; font-size: 0.85rem;
+    }
+    td { padding: 10px 14px; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+    tr:hover td { background: #f8f9fa; }
+    .badge {
+      padding: 3px 8px; border-radius: 12px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .in-stock  { background: #d4edda; color: #155724; }
+    .low-stock { background: #fff3cd; color: #856404; }
+    .no-stock  { background: #f8d7da; color: #721c24; }
+    .del-btn {
+      background: #f8d7da; color: #721c24;
+      border: none; padding: 4px 10px;
+      border-radius: 5px; cursor: pointer; font-size: 0.8rem;
+    }
+    .empty { text-align: center; color: #999; padding: 30px; }
+  </style>
+</head>
+<body>
+  <header>📦 Inventory Management System</header>
+  <div class="container">
+
+    <!-- Add Product -->
+    <div class="card">
+      <h2>➕ Add New Product</h2>
+      <div class="form-grid">
+        <input id="name"     type="text"   placeholder="Product Name *" />
+        <input id="category" type="text"   placeholder="Category (e.g. Electronics)" />
+        <input id="price"    type="number" placeholder="Price (₹)" step="0.01" />
+        <input id="stock"    type="number" placeholder="Stock Quantity" />
+      </div>
+      <button class="btn" onclick="addProduct()">Add Product</button>
+    </div>
+
+    <!-- Product Table -->
+    <div class="card">
+      <h2>📋 All Products</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Name</th><th>Category</th>
+            <th>Price (₹)</th><th>Stock</th><th>Status</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="product-table">
+          <tr><td colspan="7" class="empty">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script>
+    const API = '/api/products';
+
+    async function loadProducts() {
+      const res = await fetch(API);
+      const products = await res.json();
+      const tbody = document.getElementById('product-table');
+      if (products.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">No products yet. Add one above!</td></tr>';
+        return;
+      }
+      tbody.innerHTML = products.map(p => {
+        let statusClass = p.stock > 10 ? 'in-stock' : p.stock > 0 ? 'low-stock' : 'no-stock';
+        let statusText  = p.stock > 10 ? 'In Stock'  : p.stock > 0 ? 'Low Stock'  : 'Out of Stock';
+        return `
+          <tr>
+            <td>${p.id}</td>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.category}</td>
+            <td>₹${p.price.toFixed(2)}</td>
+            <td>${p.stock}</td>
+            <td><span class="badge ${statusClass}">${statusText}</span></td>
+            <td><button class="del-btn" onclick="deleteProduct(${p.id})">🗑 Delete</button></td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function addProduct() {
+      const name     = document.getElementById('name').value.trim();
+      const category = document.getElementById('category').value.trim();
+      const price    = parseFloat(document.getElementById('price').value) || 0;
+      const stock    = parseInt(document.getElementById('stock').value)   || 0;
+
+      if (!name) { alert('Product name is required!'); return; }
+
+      await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, category, price, stock })
+      });
+
+      // Clear inputs
+      ['name','category','price','stock'].forEach(id =>
+        document.getElementById(id).value = '');
+      loadProducts();
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('Delete this product?')) return;
+      await fetch(`${API}/${id}`, { method: 'DELETE' });
+      loadProducts();
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>
